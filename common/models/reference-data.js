@@ -412,6 +412,24 @@ module.exports = function (ReferenceData) {
 
 
   /**
+   * Build the (deterministic) identifier of a new reference data item
+   * @param instance
+   * @return {string}
+   */
+  function buildIdentifier(instance) {
+    // start building identifier
+    let identifier = '';
+    // if this belongs to an outbreak
+    if (instance.outbreakId != null) {
+      // include outbreak marker and outbreak id in the identifier
+      identifier = `LNG_${app.models.outbreak.modelName.toUpperCase()}_${instance.outbreakId.toUpperCase()}_`;
+    }
+    // update identifier based on the available data
+    identifier += ReferenceData.getTranslatableIdentifierForValue(instance.categoryId, instance.value);
+    return identifier;
+  }
+
+  /**
    * Prepare language tokens for translation (before save hook)
    * @param context
    * @param next
@@ -420,15 +438,8 @@ module.exports = function (ReferenceData) {
   function prepareLanguageTokens(context, next) {
     // new record
     if (!context.currentInstance && context.instance.categoryId && context.instance.value) {
-      // start building identifier
-      let identifier = '';
-      // if this belongs to an outbreak
-      if (context.instance.outbreakId != null) {
-        // include outbreak marker and outbreak id in the identifier
-        identifier = `LNG_${app.models.outbreak.modelName.toUpperCase()}_${context.instance.outbreakId.toUpperCase()}_`;
-      }
-      // update identifier based on the available data
-      identifier += ReferenceData.getTranslatableIdentifierForValue(context.instance.categoryId, context.instance.value);
+      // build identifier
+      const identifier = buildIdentifier(context.instance);
       // store original values
       const original = {
         value: context.instance.value,
@@ -702,6 +713,19 @@ module.exports = function (ReferenceData) {
             // prepare language tokens for translation
             prepareLanguageTokens(context, next);
           });
+        } else if (context.instance.categoryId && context.instance.value) {
+          // new record with a deterministic id; a soft-deleted record may still hold that id
+          // purge it so the value can be re-created (active records are never removed here)
+          ReferenceData
+            .rawBulkHardDelete({
+              _id: buildIdentifier(context.instance),
+              deleted: true
+            })
+            .then(() => {
+              // prepare language tokens for translation
+              prepareLanguageTokens(context, next);
+            })
+            .catch(next);
         } else {
           // prepare language tokens for translation
           prepareLanguageTokens(context, next);

@@ -1,0 +1,26 @@
+{
+  "name": "templateQuestionMatrixRow",
+  "base": "Model",
+  "idInjection": false,
+  "options": {
+    "validateUpsert": true
+  },
+  "hidden": [
+    "id"
+  ],
+  "properties": {
+    "text": {
+      "type": "string",
+      "required": true
+    },
+    "variable": {
+      "type": "string",
+      "required": true,
+      "description": "Row identifier, unique in the questionnaire; the row answer is stored in questionnaireAnswers under this variable"
+    }
+  },
+  "validations": [],
+  "relations": {},
+  "acls": [],
+  "methods": {}
+}

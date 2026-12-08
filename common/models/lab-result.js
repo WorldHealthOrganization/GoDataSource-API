@@ -5,6 +5,7 @@ const _ = require('lodash');
 const helpers = require('../../components/helpers');
 const Platform = require('../../components/platform');
 const importableFile = require('./../../components/importableFile');
+const localizationHelper = require('../../components/localizationHelper');
 const Config = require('../../server/config.json');
 
 // used in lab result import
@@ -553,7 +554,78 @@ module.exports = function (LabResult) {
   });
 
   /**
+   * Normalize an identifier read from an import file
+   * Spreadsheet cells may be parsed as numbers and may contain surrounding whitespace
+   * @param {*} value
+   * @returns {string|undefined} Trimmed string, or undefined if the value is empty
+   */
+  const normalizeImportedIdentifier = (value) => {
+    if (
+      value === undefined ||
+      value === null
+    ) {
+      return undefined;
+    }
+
+    const normalizedValue = String(value).trim();
+    return normalizedValue === '' ? undefined : normalizedValue;
+  };
+
+  /**
+   * Find the person an imported lab result belongs to, using either the person id or the person visual id
+   * @param {Object} personModel - Person model (case / contact)
+   * @param {string} outbreakId
+   * @param {string} personIdentifier - Person id or visual id
+   * @returns {Promise<Object>} Person instance
+   */
+  const findPersonForImportedLabResult = (personModel, outbreakId, personIdentifier) => {
+    // without an identifier the "or" conditions below would be dropped and the query would match any person
+    if (!personIdentifier) {
+      return Promise.reject(app.utils.apiError.getError('PERSON_NOT_FOUND', {
+        model: personModel.modelName,
+        id: personIdentifier
+      }));
+    }
+
+    return personModel
+      .find({
+        where: {
+          or: [
+            {id: personIdentifier},
+            {visualId: personIdentifier}
+          ],
+          outbreakId: outbreakId
+        },
+        limit: 2
+      })
+      .then((persons) => {
+        if (!persons.length) {
+          return Promise.reject(app.utils.apiError.getError('PERSON_NOT_FOUND', {
+            model: personModel.modelName,
+            id: personIdentifier
+          }));
+        }
+
+        // a single match, or more than one match where one of them is an exact id match
+        const personInstance = persons.length === 1 ?
+          persons[0] :
+          persons.find((person) => person.id === personIdentifier);
+
+        // more than one person with this visual id; we can't know which one to use
+        if (!personInstance) {
+          return Promise.reject(app.utils.apiError.getError('DUPLICATE_VISUAL_ID', {
+            id: personIdentifier
+          }));
+        }
+
+        return personInstance;
+      });
+  };
+
+  /**
    * Import an importable lab results file using file ID and a map to remap parameters & reference data values
+   * Lab results that don't have an id are matched against existing lab results using the sample identifier and the person (id or visual id);
+   * if a match is found the existing lab result is updated, otherwise a new one is created
    * @param {string} outbreak - Outbreak Model
    * @param {Object} body - Request body
    * @param {Object} personModel - Person model to be used when finding the person for the lab result
@@ -569,6 +641,10 @@ module.exports = function (LabResult) {
     // inject platform identifier
     options.platform = Platform.IMPORT;
 
+    // person id + sample identifier pairs already handled by this import
+    // used to stop two rows of the same file from targeting the same lab result
+    const importedPersonSampleKeys = new Set();
+
     /**
      * Create array of actions that will be executed in series for each batch
      * Note: Failed items need to have success: false and any other data that needs to be saved on error needs to be added in a error container
@@ -582,29 +658,71 @@ module.exports = function (LabResult) {
       // go through all batch entries
       batchData.forEach(function (labResultData) {
         createLabResults.push(function (asyncCallback) {
-          // first check if the person id is valid
-          personModel
-            .findOne({
-              where: {
-                or: [
-                  {id: labResultData.save.personId},
-                  {visualId: labResultData.save.personId}
-                ],
-                outbreakId: outbreakModel.id
-              }
-            })
-            .then(function (personInstance) {
-              // if the person was not found, don't sync the lab result, stop with error
-              if (!personInstance) {
-                return Promise.reject(app.utils.apiError.getError('PERSON_NOT_FOUND', {
-                  model: personModel.modelName,
-                  id: labResultData.save.personId
-                }));
-              }
+          const personIdentifier = normalizeImportedIdentifier(labResultData.save.personId);
+          const sampleIdentifier = normalizeImportedIdentifier(labResultData.save.sampleIdentifier);
+          if (sampleIdentifier) {
+            labResultData.save.sampleIdentifier = sampleIdentifier;
+          }
 
+          // first check if the person id is valid
+          findPersonForImportedLabResult(personModel, outbreakModel.id, personIdentifier)
+            .then(function (personInstance) {
               // make sure we map it to the parent case in case we retrieved the case using visual id
               labResultData.save.personId = personInstance.id;
 
+              // lab result id provided, or no sample identifier to match on => nothing to look up
+              if (
+                normalizeImportedIdentifier(labResultData.save.id) ||
+                !sampleIdentifier
+              ) {
+                return;
+              }
+
+              // the same person / sample can't be imported twice from the same file
+              const personSampleKey = JSON.stringify([personInstance.id, sampleIdentifier]);
+              if (importedPersonSampleKeys.has(personSampleKey)) {
+                return Promise.reject(app.utils.apiError.getError('LAB_RESULT_DUPLICATE_SAMPLE_IDENTIFIER_IN_FILE', {
+                  sampleIdentifier: sampleIdentifier,
+                  personId: personIdentifier
+                }));
+              }
+              importedPersonSampleKeys.add(personSampleKey);
+
+              // check if this person already has a lab result for this sample
+              return app.models.labResult
+                .find({
+                  where: {
+                    outbreakId: outbreakModel.id,
+                    personId: personInstance.id,
+                    sampleIdentifier: sampleIdentifier
+                  },
+                  limit: 2
+                })
+                .then((labResults) => {
+                  // no lab result for this sample yet => create it
+                  if (!labResults.length) {
+                    return;
+                  }
+
+                  // we can't know which one should be updated
+                  if (labResults.length > 1) {
+                    return Promise.reject(app.utils.apiError.getError('LAB_RESULT_DUPLICATE_SAMPLE_IDENTIFIER', {
+                      sampleIdentifier: sampleIdentifier,
+                      personId: personIdentifier
+                    }));
+                  }
+
+                  // update the existing lab result
+                  labResultData.save.id = labResults[0].id;
+
+                  // syncRecord only updates a record if the received data is newer than the db data
+                  // the file is the source of truth here, so if no update date was provided consider the data current
+                  if (!labResultData.save.updatedAt) {
+                    labResultData.save.updatedAt = localizationHelper.now().toDate();
+                  }
+                });
+            })
+            .then(function () {
               // sync the record
               return app.utils.dbSync.syncRecord(app, logger, app.models.labResult, labResultData.save, options)
                 .then(function () {

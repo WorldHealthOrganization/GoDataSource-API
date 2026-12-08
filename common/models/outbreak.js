@@ -1488,6 +1488,13 @@ module.exports = function (Outbreak) {
           answersDisplay: question.answersDisplay
         };
 
+        // matrix ? => each row is printed like a single answer question with the matrix options
+        if (genericHelpers.isMatrixQuestion(question)) {
+          questionResult.answers = [];
+          questionResult.matrixRows = translate(genericHelpers.getMatrixRowQuestions(question));
+          return questionResult;
+        }
+
         // do not try to translate answers that are free text
         if (question.answerType === 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_SINGLE_ANSWER'
           || question.answerType === 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MULTIPLE_ANSWERS') {
@@ -1612,6 +1619,12 @@ module.exports = function (Outbreak) {
    */
   Outbreak.helpers.prepareQuestionsForPrint = function (answers, questions, multiAnswerDate) {
     questions.forEach((question) => {
+      // matrix ? => answers are stored for each row
+      if (question.matrixRows) {
+        Outbreak.helpers.prepareQuestionsForPrint(answers, question.matrixRows, multiAnswerDate);
+        return;
+      }
+
       let qAnswer = answers[question.variable];
 
       if (qAnswer) {
@@ -3832,7 +3845,8 @@ module.exports = function (Outbreak) {
               ];
 
               // add question to pdf form
-              const addQuestionToForm = (question) => {
+              // - parentAnswerLabel: option that triggered the question (follow-up questions of a multiple answers question)
+              const addQuestionToForm = (question, parentAnswerLabel) => {
                 // ignore irrelevant questions
                 if (
                   [
@@ -3842,9 +3856,22 @@ module.exports = function (Outbreak) {
                   return;
                 }
 
+                // matrix ? => add a row for each matrix row ("Matrix text – Row text")
+                if (genericHelpers.isMatrixQuestion(question)) {
+                  genericHelpers.getMatrixRowQuestions(question).forEach((rowQuestion) => {
+                    addQuestionToForm(
+                      rowQuestion,
+                      rowQuestion.matrixQuestionText
+                    );
+                  });
+                  return;
+                }
+
                 // add question texts as first row
                 tableData.push({
-                  description: dictionary.getTranslation(question.text)
+                  description: parentAnswerLabel ?
+                    `${dictionary.getTranslation(parentAnswerLabel)} – ${dictionary.getTranslation(question.text)}` :
+                    dictionary.getTranslation(question.text)
                 });
 
                 // add answers for each follow up day
@@ -3872,7 +3899,12 @@ module.exports = function (Outbreak) {
                 (question.answers || []).forEach((answer) => {
                   (answer.additionalQuestions || []).forEach((childQuestion) => {
                     // add child question
-                    addQuestionToForm(childQuestion);
+                    addQuestionToForm(
+                      childQuestion,
+                      question.answerType === 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MULTIPLE_ANSWERS' ?
+                        answer.label :
+                        undefined
+                    );
                   });
                 });
               };

@@ -6,6 +6,60 @@
     },
     "LNG_PAGE_LIST_FOLLOW_UPS_TITLE": {
       "translation": "мониторинг"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER": {
+      "translation": "Матрица (один ответ в строке)",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER_DESCRIPTION": {
+      "translation": "",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_ADD_NEW": {
+      "translation": "Добавить строку",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_MODIFY": {
+      "translation": "Изменить строку",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_VIEW": {
+      "translation": "Просмотреть строку",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_LABEL": {
+      "translation": "Строка матрицы",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_TEXT": {
+      "translation": "Текст строки",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_VARIABLE": {
+      "translation": "Переменная строки",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_DETAILS": {
+      "translation": "Вы добавляете новую строку к: <div class=\"gd-form-edit-questionnaire-v2-details-label\">{{details}}</div>",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_OPTION_BUTTON_ADD_NEW": {
+      "translation": "Добавить вариант (столбец)",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_WARNING_INCOMPLETE": {
+      "translation": "Для отображения матричного вопроса нужны хотя бы одна строка и один вариант (столбец)",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_BUTTON_CLEAR_ANSWER": {
+      "translation": "Очистить ответ",
+      "section": "uiQuestionnaire"
     }
   }
 }

@@ -140,6 +140,10 @@
     "dataSource": null,
     "public": false
   },
+  "templateQuestionMatrixRow": {
+    "dataSource": null,
+    "public": false
+  },
   "helpItem": {
     "dataSource": "mongoDb",
     "public": true

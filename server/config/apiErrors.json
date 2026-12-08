@@ -399,6 +399,14 @@
     "defaultStatusCode": 422,
     "messagePattern": "The alternate unique identifier corresponds to more than one existing records. Alternate unique identifier query: <%= alternateIdQuery %>"
   },
+  "LAB_RESULT_DUPLICATE_SAMPLE_IDENTIFIER": {
+    "defaultStatusCode": 409,
+    "messagePattern": "More than one lab result with sample identifier `<%= sampleIdentifier %>` exists for person `<%= personId %>`. Provide the lab result ID to choose which one to update."
+  },
+  "LAB_RESULT_DUPLICATE_SAMPLE_IDENTIFIER_IN_FILE": {
+    "defaultStatusCode": 409,
+    "messagePattern": "Sample identifier `<%= sampleIdentifier %>` appears more than once for person `<%= personId %>` in the imported file."
+  },
   "RESTORE_BACKUP_FAILED": {
     "defaultStatusCode": 422,
     "messagePattern": "Failed to restore backup"

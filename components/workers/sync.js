@@ -323,15 +323,19 @@ const worker = {
             }
 
             // retrieve active cases and all their related contacts
-            // Contacts: We transfer to mobile app all contacts belonging to the team that user us assigned to where the final follow-up status is “Under follow-up”,
+            // A case / contact belongs to the user when (the record's team decides first, its area only when it has no team):
+            //    - it is assigned (followUpTeamId) to one of the user's teams, wherever it resides or if it has no address;
+            //    - it isn't assigned to any team and its usual place of residence is in a location which is responsibility of one of the user's teams (or below it).
+            //    A record assigned to another team, or with no team and no residence location, doesn't belong to the user.
+            // Contacts: We transfer to mobile app all contacts belonging to the user as described above where the final follow-up status is “Under follow-up”,
             //    irrespective of the follow-up dates. Once we sync contacts and they end their follow-up, they will remain on the mobile device and clearly marked with
             //    “Follow-up complete” or “Lost to follow-up” should latter happen. From the point when their status is not any longer “Under follow-up” they are not
             //    included on the follow-up lists, but their historical follow-up data remain.
-            // Cases: All cases to whom contacts as described above are exposed. In addition any cases who reside in the location which is responsibility of the team
-            //    that user is assigned to.
-            // Events: All events to which contacts as described above are exposed OR where the event occurred in a location which is responsibility of the team that
-            //    the user is assigned to.
+            // Cases: All cases belonging to the user as described above, together with all cases to whom the contacts above are exposed.
+            // Events: Events have no team: all events that occurred in a location which is responsibility of the user's teams (or below it) OR to which the
+            //    contacts above are exposed OR to which the cases selected above are linked. Events with no location are only transferred through such links.
             // Contact of Contacts: All contact of contacts related to retrieved contacts
+            // Records related to the ones above (e.g. the case a contact is exposed to) are transferred too; the mobile lists hide those that don't belong to the user.
             filterDataGathering = filterDataGathering
               // retrieve outbreaks
               .then(() => {
@@ -400,102 +404,83 @@ const worker = {
                 response.relationships = {};
 
                 // check for filter locationsIds and filter teamIds; both or none will be present
-                // when present we need to filter persons and all person related data based on location
-                // initialize filter data gathering promise
+                // when present we need to filter persons and all person related data based on the user's teams and their locations
+                // (see the rules above: the record's team decides first, its location only when it has no team)
                 // IMPORTANT:
-                // - filters out contacts that aren't from these locations
-                // - it won't mark a case as being active even if one of its contacts is still under follow-up if that contact isn't from these locations
+                // - filters out contacts that don't belong to the user's teams
+                // - it won't mark a case as being active even if one of its contacts is still under follow-up if that contact doesn't belong to the user's teams
                 if (
                   filter.where.locationsIds &&
                   filter.where.teamsIds
                 ) {
-                  // split locationsIds list in chunks
-                  const locationsChunks = _.chunk(filter.where.locationsIds, noElementsInFilterArrayLimit);
-                  locationsChunks.forEach(locationsIds => {
+                  // contacts only while under follow-up; all other person types whatever their status
+                  const underFollowUpFilter = {
+                    $or: [
+                      {
+                        type: {
+                          $ne: 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT'
+                        }
+                      }, {
+                        type: 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT',
+                        'followUp.status': 'LNG_REFERENCE_DATA_CONTACT_FINAL_FOLLOW_UP_STATUS_TYPE_UNDER_FOLLOW_UP'
+                      }
+                    ]
+                  };
+
+                  // cases / contacts assigned to one of the user's teams, wherever they reside (or with no address)
+                  if (filter.where.teamsIds.length) {
                     personFiltersChunks.push({
                       $and: [
-                        {
+                        underFollowUpFilter, {
+                          type: {
+                            $in: [
+                              'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT',
+                              'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CASE'
+                            ]
+                          },
+                          followUpTeamId: {
+                            $in: filter.where.teamsIds
+                          }
+                        },
+                        personFilter
+                      ]
+                    });
+                  }
+
+                  // to avoid issues with filter size because of the locationsIds length make multiple requests to mongo
+                  // - nothing to retrieve by location for teams without locations
+                  _.chunk(filter.where.locationsIds, noElementsInFilterArrayLimit).forEach(locationsIds => {
+                    personFiltersChunks.push({
+                      $and: [
+                        underFollowUpFilter, {
                           $or: [
                             {
-                              type: {
-                                $ne: 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT'
-                              }
-                            }, {
-                              type: 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT',
-                              'followUp.status': 'LNG_REFERENCE_DATA_CONTACT_FINAL_FOLLOW_UP_STATUS_TYPE_UNDER_FOLLOW_UP'
-                            }
-                          ]
-                        }, {
-                          $or: [
-                            {
+                              // cases / contacts not assigned to any team that reside in the user's teams locations
+                              // - null also matches a missing followUpTeamId
                               type: {
                                 $in: [
                                   'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT',
                                   'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CASE'
                                 ]
                               },
-                              $or: [
-                                {
-                                  addresses: {
-                                    $elemMatch: {
-                                      typeId: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_USUAL_PLACE_OF_RESIDENCE',
-                                      $or: [
-                                        {
-                                          locationId: {
-                                            $exists: false
-                                          }
-                                        }, {
-                                          locationId: {
-                                            $eq: null
-                                          }
-                                        }, {
-                                          locationId: {
-                                            $eq: ''
-                                          }
-                                        }, {
-                                          locationId: {
-                                            $in: locationsIds
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                }, {
-                                  'addresses.typeId': {
-                                    $ne: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_USUAL_PLACE_OF_RESIDENCE'
+                              followUpTeamId: {
+                                $in: [null, '']
+                              },
+                              addresses: {
+                                $elemMatch: {
+                                  typeId: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_USUAL_PLACE_OF_RESIDENCE',
+                                  locationId: {
+                                    $in: locationsIds
                                   }
                                 }
-                              ]
+                              }
                             }, {
+                              // events that occurred in the user's teams locations
+                              // - an event has a single address, its location is used whatever the address type (as on mobile)
                               type: 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_EVENT',
-                              $or: [
-                                {
-                                  'address.typeId': {
-                                    $ne: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_USUAL_PLACE_OF_RESIDENCE'
-                                  }
-                                }, {
-                                  'address.typeId': 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_USUAL_PLACE_OF_RESIDENCE',
-                                  $or: [
-                                    {
-                                      'address.locationId': {
-                                        $exists: false
-                                      }
-                                    }, {
-                                      'address.locationId': {
-                                        $eq: null
-                                      }
-                                    }, {
-                                      'address.locationId': {
-                                        $eq: ''
-                                      }
-                                    }, {
-                                      'address.locationId': {
-                                        $in: locationsIds
-                                      }
-                                    }
-                                  ]
-                                }
-                              ]
+                              'address.locationId': {
+                                $in: locationsIds
+                              }
                             }
                           ]
                         },
@@ -544,6 +529,69 @@ const worker = {
                           });
 
                           // finished
+                          asyncCallback();
+                        })
+                        .catch(asyncCallback);
+                    }, (err) => {
+                      // error ?
+                      if (err) {
+                        return reject(err);
+                      }
+
+                      // finished
+                      return resolve(response);
+                    });
+                });
+              })
+
+              // retrieve the events linked to the cases selected by location / team, wherever those events occurred
+              // - the relationships themselves are added by the "relationships between cases & events" step below
+              .then((response) => {
+                // nothing to do if data isn't restricted to the user's teams or there are no cases
+                if (
+                  !filter.where.teamsIds ||
+                  _.isEmpty(response.cases)
+                ) {
+                  return response;
+                }
+
+                // to avoid issues with filter size because of the case ids length make multiple requests to mongo
+                // - retrieve deleted records too since we need to tell mobile that records were deleted
+                return new Promise((resolve, reject) => {
+                  async
+                    .eachLimit(_.chunk(Object.keys(response.cases), noElementsInFilterArrayLimit), 5, (caseIdsChunk, asyncCallback) => {
+                      return dbConnection
+                        .collection(dbSync.collectionsMap.relationship)
+                        .find({
+                          'persons.id': {
+                            $in: caseIdsChunk
+                          },
+                          'persons.type': 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_EVENT'
+                        }, {
+                          projection: {
+                            _id: 1,
+                            persons: 1
+                          }
+                        })
+                        .toArray()
+                        .then((relationships) => {
+                          relationships.forEach((relationship) => {
+                            // jump over invalid data
+                            if (
+                              !relationship.persons ||
+                              relationship.persons.length !== 2
+                            ) {
+                              return;
+                            }
+
+                            relationship.persons.forEach((person) => {
+                              if (person.type === 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_EVENT') {
+                                response.events[person.id] = true;
+                              }
+                            });
+                          });
+
+                          // finished with this chunk
                           asyncCallback();
                         })
                         .catch(asyncCallback);

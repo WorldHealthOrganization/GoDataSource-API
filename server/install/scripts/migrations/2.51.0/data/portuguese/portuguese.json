@@ -6,6 +6,60 @@
     },
     "LNG_PAGE_LIST_FOLLOW_UPS_TITLE": {
       "translation": "Acompanhamentos"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER": {
+      "translation": "Matriz (uma resposta por linha)",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER_DESCRIPTION": {
+      "translation": "",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_ADD_NEW": {
+      "translation": "Adicionar linha",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_MODIFY": {
+      "translation": "Modificar linha",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_VIEW": {
+      "translation": "Ver linha",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_LABEL": {
+      "translation": "Linha da matriz",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_TEXT": {
+      "translation": "Texto da linha",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_VARIABLE": {
+      "translation": "Variável da linha",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_DETAILS": {
+      "translation": "Vai adicionar uma nova linha a: <div class=\"gd-form-edit-questionnaire-v2-details-label\">{{details}}</div>",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_OPTION_BUTTON_ADD_NEW": {
+      "translation": "Adicionar opção (coluna)",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_WARNING_INCOMPLETE": {
+      "translation": "Uma pergunta de matriz precisa de pelo menos uma linha e uma opção (coluna) para ser exibida",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_BUTTON_CLEAR_ANSWER": {
+      "translation": "Limpar resposta",
+      "section": "uiQuestionnaire"
     }
   }
 }

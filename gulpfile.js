@@ -105,7 +105,7 @@ gulp.task('compress', gulp.series('copy', function (callback) {
  * Install dependencies
  */
 gulp.task('install-dependencies', gulp.series('compress', function (done) {
-  exec('npm install --production', { cwd: `${__dirname}/build` }, (err, stdout, stderr) => {
+  exec('npm install --omit=dev', { cwd: `${__dirname}/build` }, (err, stdout, stderr) => {
     if (stdout) console.log(stdout);
     if (stderr) console.error(stderr);
     done(err);

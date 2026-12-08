@@ -528,7 +528,7 @@ const preRoutine = function (done) {
       let backupSettings = systemSettings.dataBackup;
 
       // make sure the backup location is ok
-      fs.access(backupSettings.location, fs.F_OK, (accessError) => {
+      fs.access(backupSettings.location, fs.constants.F_OK, (accessError) => {
         if (accessError) {
           app.logger.error(`Configured backup location: ${backupSettings.location} is not OK. ${accessError}`);
           return done(accessError);

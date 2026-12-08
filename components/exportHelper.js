@@ -1052,6 +1052,28 @@ function exportFilteredModelsList(
       return `${getQuestionnaireQuestionUniqueKey(key)}${FLAT_MULTIPLE_ANSWER_SUFFIX}`;
     };
 
+    // question header (variable or translated text)
+    // - follow-up questions of a multiple answers question are prefixed with the option that triggered them (e.g. "Option A – Please specify")
+    const getQuestionnaireQuestionHeader = (sheetHandler, questionData) => {
+      // variables are unique, no need to prefix them
+      if (
+        sheetHandler.questionnaireUseVariablesAsHeaders ||
+        sheetHandler.useDbColumns
+      ) {
+        return questionData.variable;
+      }
+
+      // translate
+      const translate = (token) => sheetHandler.dictionaryMap[token] ?
+        sheetHandler.dictionaryMap[token] :
+        token;
+
+      // finished
+      return questionData.parentAnswerLabel ?
+        `${translate(questionData.parentAnswerLabel)} – ${translate(questionData.text)}` :
+        translate(questionData.text);
+    };
+
     // prepare questionnaire data
     const prepareQuestionnaireData = (columns) => {
       // initialize response
@@ -1076,7 +1098,8 @@ function exportFilteredModelsList(
           nonFlatArray,
           question,
           multiAnswer,
-          isRootQuestion
+          isRootQuestion,
+          parentAnswerLabel
         ) => {
           // some types are ignored since there is no point in exporting them ?
           if (
@@ -1084,6 +1107,24 @@ function exportFilteredModelsList(
             !question.variable ||
             question.answerType === 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MARKUP'
           ) {
+            return;
+          }
+
+          // matrix question ?
+          // - the matrix doesn't have an answer of its own, each row is exported in its own column (row variable / "Matrix text – Row text")
+          if (genericHelpers.isMatrixQuestion(question)) {
+            genericHelpers.getMatrixRowQuestions(question).forEach((rowQuestion) => {
+              addQuestionData(
+                flatArray,
+                nonFlatArray,
+                rowQuestion,
+                multiAnswer,
+                isRootQuestion,
+                rowQuestion.matrixQuestionText
+              );
+            });
+
+            // finished
             return;
           }
 
@@ -1097,7 +1138,8 @@ function exportFilteredModelsList(
               question.multiAnswer,
             childQuestions: [],
             answerKeyToLabelMap: {},
-            isRootQuestion
+            isRootQuestion,
+            parentAnswerLabel
           };
 
           // attach question to flat array
@@ -1129,7 +1171,11 @@ function exportFilteredModelsList(
                     formattedQuestion.childQuestions,
                     childQuestion,
                     formattedQuestion.multiAnswer,
-                    false
+                    false,
+                    // several options can be selected, so keep the option that triggered the follow-up question
+                    question.answerType === 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MULTIPLE_ANSWERS' ?
+                      answer.label :
+                      undefined
                   );
                 });
               }
@@ -1160,6 +1206,18 @@ function exportFilteredModelsList(
       if (questions) {
         for (let questionIndex = 0; questionIndex < questions.length; questionIndex++) {
           const question = questions[questionIndex];
+
+          // matrix ? => each row has the matrix options (with their alert flag)
+          if (genericHelpers.isMatrixQuestion(question)) {
+            initializeQuestionsWithAlertAnswers(
+              questionsWithAlertAnswers,
+              genericHelpers.getMatrixRowQuestions(question)
+            );
+
+            // finished
+            continue;
+          }
+
           // alert applies only to those questions that have option values
           if (
             (
@@ -1998,12 +2056,7 @@ function exportFilteredModelsList(
                       const questionData = sheetHandler.questionnaireQuestionsData.flat[questionIndex];
 
                       // question header
-                      const questionHeader = sheetHandler.questionnaireUseVariablesAsHeaders || sheetHandler.useDbColumns ?
-                        questionData.variable : (
-                          sheetHandler.dictionaryMap[questionData.text] ?
-                            sheetHandler.dictionaryMap[questionData.text] :
-                            questionData.text
-                        );
+                      const questionHeader = getQuestionnaireQuestionHeader(sheetHandler, questionData);
 
                       // replace undefined with value
                       if (data[translatedQuestionnaireKey][questionHeader] === undefined) {
@@ -2901,6 +2954,11 @@ function exportFilteredModelsList(
             sheetHandler.questionnaireQuestionsData.flat.forEach((questionData) => {
               // question
               languageTokensToRetrieve.push(questionData.text);
+
+              // header prefix (matrix text for matrix rows / option label for follow-up questions of a multiple answers question)
+              if (questionData.parentAnswerLabel) {
+                languageTokensToRetrieve.push(questionData.parentAnswerLabel);
+              }
 
               // answers
               _.each(questionData.answerKeyToLabelMap, (labelToken) => {
@@ -4515,12 +4573,7 @@ function exportFilteredModelsList(
                               const questionData = sheetHandler.questionnaireQuestionsData.flat[questionIndex];
 
                               // question header
-                              const questionHeader = sheetHandler.questionnaireUseVariablesAsHeaders || sheetHandler.useDbColumns ?
-                                questionData.variable : (
-                                  sheetHandler.dictionaryMap[questionData.text] ?
-                                    sheetHandler.dictionaryMap[questionData.text] :
-                                    questionData.text
-                                );
+                              const questionHeader = getQuestionnaireQuestionHeader(sheetHandler, questionData);
 
                               // determine value
                               const finalValue = value ?
@@ -4672,12 +4725,7 @@ function exportFilteredModelsList(
                           // add number of column necessary to export all responses
                           while (answerIndex < maxNoOfResponsesForThisQuestion) {
                             // question header
-                            const questionHeader = sheetHandler.questionnaireUseVariablesAsHeaders || sheetHandler.useDbColumns ?
-                              questionData.variable : (
-                                sheetHandler.dictionaryMap[questionData.text] ?
-                                  sheetHandler.dictionaryMap[questionData.text] :
-                                  questionData.text
-                              );
+                            const questionHeader = getQuestionnaireQuestionHeader(sheetHandler, questionData);
 
                             // date needs to be printed just once
                             // - add column only if needed

@@ -3,7 +3,6 @@
 const app = require('../../server/server');
 const dbSync = require('../../components/dbSync');
 const _ = require('lodash');
-const url = require('url');
 const path = require('path');
 const fs = require('fs');
 const extendedPersistedModelConstants = require('../../components/baseModelOptions/extendedPersistedModel').constants;
@@ -269,7 +268,14 @@ module.exports = function (ExtendedPersistedModel) {
       const origin = context.req.get('origin');
       if (!_.isEmpty(origin)) {
         // retrieve url info
-        const urlInfo = url.parse(origin);
+        // - WHATWG URL instead of url.parse() (deprecated - DEP0169 - and warns at runtime since Node 24)
+        // - new URL() throws on values that aren't absolute URLs (e.g. "Origin: null"), while url.parse() returned an object without hostname, so keep ignoring those
+        let urlInfo;
+        try {
+          urlInfo = new URL(origin);
+        } catch (e) {
+          urlInfo = null;
+        }
         if (
           urlInfo && (
             urlInfo.hostname &&

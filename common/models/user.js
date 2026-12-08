@@ -430,26 +430,12 @@ module.exports = function (User) {
 
         // use the default language translations in case the user's language translations were not found.
         // if no translations found, send email using tokens
-        let emailSubject = emailSubjectToken;
-        let emailBody = emailBodyToken;
-        if (
-          tokenMap[info.user.languageId] ||
-          tokenMap[helpers.DEFAULT_LANGUAGE]
-        ) {
-          // get subject
-          if (tokenMap[info.user.languageId][emailSubjectToken]) {
-            emailSubject = tokenMap[info.user.languageId][emailSubjectToken];
-          } else if (tokenMap[helpers.DEFAULT_LANGUAGE][emailSubjectToken]) {
-            emailSubject = tokenMap[helpers.DEFAULT_LANGUAGE][emailSubjectToken];
-          }
-
-          // get body
-          if (tokenMap[info.user.languageId][emailBodyToken]) {
-            emailBody = tokenMap[info.user.languageId][emailBodyToken];
-          } else if (tokenMap[helpers.DEFAULT_LANGUAGE][emailBodyToken]) {
-            emailBody = tokenMap[helpers.DEFAULT_LANGUAGE][emailBodyToken];
-          }
-        }
+        // - either language may have no tokens at all (e.g. 2FA templates exist only in the default language)
+        const getTranslation = (token) => _.get(tokenMap, [info.user.languageId, token]) ||
+          _.get(tokenMap, [helpers.DEFAULT_LANGUAGE, token]) ||
+          token;
+        const emailSubject = getTranslation(emailSubjectToken);
+        let emailBody = getTranslation(emailBodyToken);
 
         // get the config settings
         const passwordChangePath = _.get(Config, 'passwordChange.path', '/account/change-password');
@@ -461,7 +447,14 @@ module.exports = function (User) {
         let changePasswordLink = `${publicProtocol}://${publicHost}${publicPort ? ':' + publicPort : ''}${passwordChangePath}`;
         changePasswordLink = `<a href="${changePasswordLink}">${changePasswordLink}</a>`;
         const passwordResetPath = _.get(Config, 'passwordReset.path', '/auth/reset-password');
-        const passwordResetFrom = _.get(Config, 'passwordReset.from', 'no-reply@who.int');
+        // sender address; config files ship these as "" so empty values must fall through to the next option
+        // - an empty sender results in "MAIL FROM:<>" without a From header, which SMTP servers reject
+        const emailFrom = (
+          emailTemplate === User.helpers.EmailTemplates.TWO_FACTOR_AUTHENTICATION &&
+          _.get(Config, 'login.twoFactorAuthentication.emailFrom')
+        ) ||
+          _.get(Config, 'passwordReset.from') ||
+          'no-reply@who.int';
 
         // accessToken is used by password change and password reset
         let resetPasswordLink = '';
@@ -486,7 +479,7 @@ module.exports = function (User) {
         return new Promise((resolve, reject) => {
           app.models.Email.send({
             to: info.email,
-            from: passwordResetFrom,
+            from: emailFrom,
             subject: emailSubject,
             html: emailBody
           }, (err) => {

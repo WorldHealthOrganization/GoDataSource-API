@@ -1,11 +1,11 @@
 # Go.Data v2.0 API
 
-This project was built using Loopback 3.x using Node 14.17.5 and MongoDb 5.0.x.
+This project was built using Loopback 3.x using Node 24 LTS and MongoDb 5.0.x.
 
 ## Installation (Development Environment)
 
 ### Pre-requisites
-Install latest Node 14.17.5 (https://nodejs.org/dist) and MongoDB 5.0.x (https://www.mongodb.com/download-center/community).
+Install Node.js 24 LTS, 24.11.0 or newer (https://nodejs.org/dist) and MongoDB 5.0.x (https://www.mongodb.com/download-center/community).
 
 ### Installation steps
 

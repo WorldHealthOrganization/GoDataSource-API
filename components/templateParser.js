@@ -14,6 +14,16 @@ const subTemplates = [
 ];
 
 /**
+ * Matrix row text language token
+ * @param questionIdentifier Matrix question language token identifier
+ * @param row Matrix row
+ * @return {string}
+ */
+function getMatrixRowTextToken(questionIdentifier, row) {
+  return `${questionIdentifier}_ROW_${_.snakeCase(row.variable).toUpperCase()}_TEXT`;
+}
+
+/**
  * Parse template questions to replace text/labels with language tokens
  * @param questions Array of questions
  * @param identifier Language token identifier prefix
@@ -33,6 +43,29 @@ function parseQuestions(questions, identifier, counters) {
 
     // set question text
     questions[qindex].text = `${questionIdentifier}_TEXT`;
+
+    // matrix question ?
+    if (helpers.isMatrixQuestion(question)) {
+      // answers are the options shared by all rows, and each row is answered only once per question answer
+      // - options can't have follow-up questions, and the matrix can't have multiple answers (by date)
+      questions[qindex].multiAnswer = false;
+      (question.answers || []).forEach((answer) => {
+        answer.additionalQuestions = [];
+      });
+
+      // each row is identified by its own variable, unique in the template (like question variables)
+      (question.matrixRows || []).forEach((row) => {
+        // increase row variable counter
+        counters[row.variable] = counters[row.variable] || {count: 0};
+        counters[row.variable].count++;
+
+        // set row text
+        row.text = getMatrixRowTextToken(questionIdentifier, row);
+      });
+    } else if (question.matrixRows) {
+      // rows are used only by matrix questions
+      questions[qindex].matrixRows = undefined;
+    }
 
     // check for question answers as the label for each answer needs to be translated
     if (question.answers && Array.isArray(question.answers) && question.answers.length) {
@@ -104,6 +137,49 @@ function saveLanguageTokens(context, next) {
           }
         })
       );
+
+      // matrix rows text need to be translated too
+      if (
+        helpers.isMatrixQuestion(question) &&
+        Array.isArray(question.matrixRows) &&
+        originalValues[qindex] &&
+        Array.isArray(originalValues[qindex].matrixRows)
+      ) {
+        question.matrixRows.forEach(function (row, rindex) {
+          const originalRow = originalValues[qindex].matrixRows[rindex];
+          if (!originalRow) {
+            return;
+          }
+
+          tokens.find.push(app.models.languageToken
+            .findOne({
+              where: {
+                token: row.text,
+                languageId: languageId
+              }
+            })
+            .then(function (token) {
+              if (token) {
+                // add it to the list only if translation is different
+                if (token.translation !== originalRow.text) {
+                  // token exists update translation
+                  context.options.remotingContext.req.logger.debug(`Language token "${row.text}" exists in DB. Updating it for the user language.`);
+                  tokens.updated.push(token.updateAttributes({
+                    translation: originalRow.text
+                  }, context.options));
+                }
+              } else {
+                context.options.remotingContext.req.logger.debug(`Language token "${row.text}" doesn't exist in DB. Creating it for all installed languages.`);
+                // save row text language token
+                tokens.new.push({
+                  token: row.text,
+                  translation: originalRow.text
+                });
+              }
+            })
+          );
+        });
+      }
 
       // check for question answers as the label for each answer needs to be translated
       if (question.answers && Array.isArray(question.answers) && question.answers.length) {
@@ -270,6 +346,15 @@ function beforeHook(context, next) {
 
                 // set question text
                 questions[qIndex].text = `${questionIdentifier}_TEXT`;
+
+                // set matrix rows text
+                if (helpers.isMatrixQuestion(question)) {
+                  (question.matrixRows || []).forEach((row) => {
+                    const rowToken = getMatrixRowTextToken(questionIdentifier, row);
+                    contextParts.tokenToTemplateTokenMap[rowToken] = row.text;
+                    row.text = rowToken;
+                  });
+                }
 
                 // check for question answers as the label for each answer needs to be translated
                 if (question.answers && Array.isArray(question.answers) && question.answers.length) {

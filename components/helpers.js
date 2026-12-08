@@ -2219,8 +2219,67 @@ const handleActionsInBatches = function (
 };
 
 /**
+ * Questionnaire answer types
+ */
+const QUESTION_ANSWER_TYPE = {
+  SINGLE_ANSWER: 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_SINGLE_ANSWER',
+  MATRIX_SINGLE_ANSWER: 'LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER'
+};
+
+/**
+ * Check if a questionnaire question is a matrix (single choice grid) question
+ * @param question
+ * @return {boolean}
+ */
+const isMatrixQuestion = function (question) {
+  return !!question &&
+    question.answerType === QUESTION_ANSWER_TYPE.MATRIX_SINGLE_ANSWER;
+};
+
+/**
+ * A matrix question has rows (each identified by its own variable) and options (question answers) shared by all rows
+ * Each row is answered (and stored in questionnaireAnswers) like a single answer question, so it is converted to one
+ * - matrixQuestionText is the text of the matrix question, used to make row labels unique (e.g. "Symptoms – Fever")
+ * @param question Matrix question
+ * @return {Array} Single answer questions, one for each row
+ */
+const getMatrixRowQuestions = function (question) {
+  // not a matrix ?
+  if (
+    !isMatrixQuestion(question) ||
+    !Array.isArray(question.matrixRows)
+  ) {
+    return [];
+  }
+
+  // convert rows
+  return question.matrixRows
+    .filter((row) => row && row.variable)
+    .map((row) => ({
+      variable: row.variable,
+      text: row.text,
+      answerType: QUESTION_ANSWER_TYPE.SINGLE_ANSWER,
+      category: question.category,
+      required: question.required,
+      inactive: question.inactive,
+      multiAnswer: question.multiAnswer,
+      answersDisplay: 'LNG_OUTBREAK_QUESTIONNAIRE_ANSWERS_DISPLAY_ORIENTATION_HORIZONTAL',
+      // each row gets its own copy of the options, so changing one (e.g. marking it as selected when printing) doesn't change the others
+      answers: (question.answers || []).map((answer) => ({
+        label: answer.label,
+        value: answer.value,
+        alert: answer.alert,
+        additionalQuestions: []
+      })),
+      matrixQuestionText: question.text,
+      matrixQuestionVariable: question.variable
+    }));
+};
+
+/**
  * TODO: Duplicated from templateParser; Copied here to be used in workers without including app
  * Extract a list of variables and their answers (if any) from a template
+ * - matrix questions don't have answers of their own, so their rows are added instead (parentText is the matrix question text)
  * @param template
  * @return {Array}
  */
@@ -2231,6 +2290,25 @@ function extractVariablesAndAnswerOptions(template) {
   if (Array.isArray(template)) {
     // go through all the questions
     template.forEach(function (question) {
+      // matrix ? => add rows
+      if (isMatrixQuestion(question)) {
+        getMatrixRowQuestions(question).forEach((rowQuestion) => {
+          variables.push({
+            name: rowQuestion.variable,
+            text: rowQuestion.text,
+            parentText: rowQuestion.matrixQuestionText,
+            answerType: rowQuestion.answerType,
+            answers: rowQuestion.answers.map((answer) => ({
+              label: answer.label,
+              value: answer.value
+            }))
+          });
+        });
+
+        // finished
+        return;
+      }
+
       // start building the variable
       const variable = {
         name: question.variable,
@@ -2602,6 +2680,9 @@ Object.assign(module.exports, {
   getCaptchaConfig: getCaptchaConfig,
   handleActionsInBatches: handleActionsInBatches,
   extractVariablesAndAnswerOptions: extractVariablesAndAnswerOptions,
+  isMatrixQuestion: isMatrixQuestion,
+  getMatrixRowQuestions: getMatrixRowQuestions,
+  QUESTION_ANSWER_TYPE: QUESTION_ANSWER_TYPE,
   sanitizePersonAddresses: sanitizePersonAddresses,
   sanitizePersonVisualId: sanitizePersonVisualId,
   processMapLists: processMapLists,

@@ -1,9 +1,9 @@
 {
   "name": "go-data-api",
-  "version": "2.51.0",
+  "version": "2.52.0",
   "main": "server/server.js",
   "engines": {
-    "node": ">=18.20.7"
+    "node": ">=24.11.0"
   },
   "scripts": {
     "lint": "./node_modules/.bin/eslint .",
@@ -31,7 +31,7 @@
     "alphanum-sort": "1.0.2",
     "archiver": "5.3.0",
     "async": "3.2.6",
-    "bcrypt": "5.0.1",
+    "bcrypt": "6.0.0",
     "compression": "1.7.4",
     "connect-mongo": "4.6.0",
     "cors": "2.8.5",
@@ -49,8 +49,8 @@
     "fs-extra": "10.0.0",
     "got": "11.8.2",
     "helmet": "4.6.0",
-    "local-ip-address": "^1.0.1",
     "JSONStream": "1.3.5",
+    "local-ip-address": "^1.0.1",
     "lodash": "4.17.21",
     "loopback": "3.28.0",
     "loopback-boot": "2.28.0",
@@ -96,5 +96,11 @@
   "description": "WHO's Go.Data API",
   "build": {
     "platform": "-"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true,
+    "sharp@0.33.5": true,
+    "core-js-pure": false,
+    "es5-ext": false
   }
 }

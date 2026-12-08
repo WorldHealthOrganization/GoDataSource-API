@@ -228,6 +228,12 @@ const createQuestionnaire = function (doc, questions, withData, title, options) 
       // question test
       doc.moveDown().text(`${item.order}. ${item.question}`, questionMargin);
 
+      // matrix question ? => print each row like a single answer question, with the matrix options displayed horizontally
+      if (item.matrixRows) {
+        addQuestions(item.matrixRows, questionMargin, level + 1);
+        return;
+      }
+
       if (item.multiAnswers) {
         item.multiAnswers.forEach((multiAnswer, index) => {
           const answerIndex = index + 1;

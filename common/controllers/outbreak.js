@@ -3726,8 +3726,13 @@ module.exports = function (Outbreak) {
                   });
 
                   // Add all questions as rows
+                  // - matrix rows are prefixed with the matrix text, since row texts aren't unique
                   templateParser.extractVariablesAndAnswerOptions(self.contactFollowUpTemplate).forEach((question) => {
-                    data.push({description: dictionary.getTranslation(question.text)});
+                    data.push({
+                      description: question.parentText ?
+                        `${dictionary.getTranslation(question.parentText)} – ${dictionary.getTranslation(question.text)}` :
+                        dictionary.getTranslation(question.text)
+                    });
                     contact.followUps.forEach((followUp, i) => {
                       let questionAnswer = _.get(followUp, `questionnaireAnswers[${question.variable}]`);
                       questionAnswer = genericHelpers.convertQuestionAnswerToOldFormat(questionAnswer);

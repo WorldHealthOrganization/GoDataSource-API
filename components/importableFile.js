@@ -197,6 +197,12 @@ const getJsonHeaders = function (filePath, extension, options) {
           questionnaireMaxAnswersMap[modelName] = {};
           (function parseQuestion(questions) {
             (questions || []).forEach(question => {
+              // matrix ? => answers are stored for each row
+              if (helpers.isMatrixQuestion(question)) {
+                parseQuestion(helpers.getMatrixRowQuestions(question));
+                return;
+              }
+
               questionnaireMaxAnswersMap[modelName][question.variable] = 0;
               (question.answers || []).forEach(answer => parseQuestion(answer.additionalQuestions));
             });
@@ -1282,17 +1288,42 @@ const getMappingSuggestionsForModelExtendedForm = function (outbreak, importType
   // if variables are present
   if (variables.length) {
     // normalize them (by property names and labels)
-    const normalizedVariables = variables.map(function (variable) {
+    // a question is identified by its variable; its text is used only when no other question has the same text
+    // (e.g. several follow-up questions can share the text "Please specify", so matching by text would pick the first one)
+    const variableToIndexMap = new Map();
+    const textToIndexesMap = new Map();
+    variables.forEach(function (variable, index) {
       result.modelProperties[modelExtendedForm.containerProperty][getVarName(variable)] = variable.text;
-      return {
-        [stripSpecialCharsToLowerCase(getVarName(variable))]: true,
-        [stripSpecialCharsToLowerCase(languageDictionary.getTranslation(variable.text))]: true
-      };
+
+      const normalizedVariable = stripSpecialCharsToLowerCase(getVarName(variable));
+      if (!variableToIndexMap.has(normalizedVariable)) {
+        variableToIndexMap.set(normalizedVariable, index);
+      }
+
+      // matrix rows are exported as "Matrix text – Row text"
+      const normalizedText = stripSpecialCharsToLowerCase(
+        variable.parentText ?
+          `${languageDictionary.getTranslation(variable.parentText)} – ${languageDictionary.getTranslation(variable.text)}` :
+          languageDictionary.getTranslation(variable.text)
+      );
+      if (normalizedText) {
+        if (!textToIndexesMap.has(normalizedText)) {
+          textToIndexesMap.set(normalizedText, []);
+        }
+        textToIndexesMap.get(normalizedText).push(index);
+      }
     });
     // try to find mapping suggestions
     normalizedHeaders.forEach(function (normalizedHeader, index) {
-      let propIndex = normalizedVariables.findIndex(obj => obj[normalizedHeader]);
-      if (propIndex !== -1) {
+      let propIndex = variableToIndexMap.get(normalizedHeader);
+      if (
+        propIndex === undefined &&
+        textToIndexesMap.has(normalizedHeader) &&
+        textToIndexesMap.get(normalizedHeader).length === 1
+      ) {
+        propIndex = textToIndexesMap.get(normalizedHeader)[0];
+      }
+      if (propIndex !== undefined) {
         result.suggestedFieldMapping[headers[index]] = `${modelExtendedForm.containerProperty}.${variables[propIndex].name}`;
       }
     });
@@ -1390,6 +1421,11 @@ const upload = function (file, decryptPassword, outbreak, languageId, options) {
         assocModelOptions.extendedForm.templateVariables.forEach(function (variable) {
           // get the normalized variables in the dictionary
           neededLanguageTokens.add(variable.text);
+
+          // matrix row ? => matrix question text is needed too
+          if (variable.parentText) {
+            neededLanguageTokens.add(variable.parentText);
+          }
         });
       }
 
@@ -1404,6 +1440,20 @@ const upload = function (file, decryptPassword, outbreak, languageId, options) {
           return questions
             .forEach(question => {
               question = question.toJSON ? question.toJSON() : question;
+
+              // matrix ? => answers are stored for each row, and rows are exported as "Matrix text – Row text"
+              if (helpers.isMatrixQuestion(question)) {
+                neededLanguageTokens.add(question.text);
+                helpers.getMatrixRowQuestions(question).forEach((rowQuestion) => {
+                  assocModelOptions.extendedForm.questionToTranslationMap.push({
+                    variable: rowQuestion.variable,
+                    text: rowQuestion.text,
+                    parentText: rowQuestion.matrixQuestionText
+                  });
+                  neededLanguageTokens.add(rowQuestion.text);
+                });
+                return;
+              }
 
               assocModelOptions.extendedForm.questionToTranslationMap.push({
                 variable: question.variable,
@@ -1454,7 +1504,9 @@ const upload = function (file, decryptPassword, outbreak, languageId, options) {
             // translations for all questions
             assocModelOptions.extendedForm.questionTranslationToVariableMap = {};
             assocModelOptions.extendedForm.questionToTranslationMap.forEach(entry => {
-              entry.translation = languageDictionary.getTranslation(entry.text);
+              entry.translation = entry.parentText ?
+                `${languageDictionary.getTranslation(entry.parentText)} – ${languageDictionary.getTranslation(entry.text)}` :
+                languageDictionary.getTranslation(entry.text);
               assocModelOptions.extendedForm.questionTranslationToVariableMap[entry.translation] = entry.variable;
             });
           }

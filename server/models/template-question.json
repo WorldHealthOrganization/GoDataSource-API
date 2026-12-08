@@ -48,7 +48,8 @@
         "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_SINGLE_ANSWER",
         "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MULTIPLE_ANSWERS",
         "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_FILE_UPLOAD",
-        "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MARKUP"
+        "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MARKUP",
+        "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER"
       ]
     },
     "answersDisplay": {
@@ -62,6 +63,12 @@
       "type": [
         "templateQuestionAnswer"
       ]
+    },
+    "matrixRows": {
+      "type": [
+        "templateQuestionMatrixRow"
+      ],
+      "description": "Rows of a matrix question; the question answers are the options (columns) shared by all rows"
     }
   },
   "validations": [],

@@ -6,6 +6,60 @@
     },
     "LNG_PAGE_LIST_FOLLOW_UPS_TITLE": {
       "translation": "المتابعة"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER": {
+      "translation": "مصفوفة (إجابة واحدة لكل صف)",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_REFERENCE_DATA_CATEGORY_QUESTION_ANSWER_TYPE_MATRIX_SINGLE_ANSWER_DESCRIPTION": {
+      "translation": "",
+      "modules": [
+        "referenceData"
+      ],
+      "section": "referenceDataCategoryQuestionAnswerType"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_ADD_NEW": {
+      "translation": "إضافة صف",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_MODIFY": {
+      "translation": "تعديل الصف",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_BUTTON_VIEW": {
+      "translation": "عرض الصف",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_LABEL": {
+      "translation": "صف المصفوفة",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_TEXT": {
+      "translation": "نص الصف",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_VARIABLE": {
+      "translation": "متغير الصف",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_ROW_FIELD_LABEL_DETAILS": {
+      "translation": "ستضيف صفًا جديدًا إلى: <div class=\"gd-form-edit-questionnaire-v2-details-label\">{{details}}</div>",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_OPTION_BUTTON_ADD_NEW": {
+      "translation": "إضافة خيار (عمود)",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_TEMPLATE_QUESTION_MATRIX_WARNING_INCOMPLETE": {
+      "translation": "يحتاج سؤال المصفوفة إلى صف واحد وخيار واحد (عمود) على الأقل ليتم عرضه",
+      "section": "uiOutbreakQuestionnaireTemplates"
+    },
+    "LNG_QUESTIONNAIRE_BUTTON_CLEAR_ANSWER": {
+      "translation": "مسح الإجابة",
+      "section": "uiQuestionnaire"
     }
   }
 }

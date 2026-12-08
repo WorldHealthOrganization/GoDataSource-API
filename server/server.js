@@ -17,7 +17,6 @@ const startServer = function (logger, startScheduler) {
   const config = require('./config');
   const path = require('path');
   const fs = require('fs-extra');
-  const url = require('url');
   const v8 = require('v8');
 
   let app;
@@ -137,7 +136,8 @@ const startServer = function (logger, startScheduler) {
             }
 
             // make sure we update the public data
-            const urlData = url.parse(baseUrl);
+            // - WHATWG URL instead of url.parse() (deprecated - DEP0169 - and warns at runtime since Node 24)
+            const urlData = new URL(baseUrl);
             _.set(config, 'public.protocol', urlData.protocol.replace(':', ''));
             _.set(config, 'public.host', urlData.hostname);
             _.set(config, 'public.port', urlData.port ? urlData.port : '');
